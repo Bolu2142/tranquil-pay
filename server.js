@@ -115,6 +115,20 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { user: publicUser(user), recipientName: recipient.name });
   }
 
+  if (url.pathname === '/api/spend' && req.method === 'POST') {
+    const user = authUser(req, db);
+    if (!user) return send(res, 401, { error: 'Not logged in.' });
+    const b = await readBody(req);
+    const amount = Math.round(Number(b.amount));
+    const label = String(b.label || 'Purchase').slice(0, 80);
+    if (!amount || amount <= 0) return send(res, 400, { error: 'Enter a valid amount.' });
+    if (user.balance < amount) return send(res, 400, { error: 'Insufficient demo balance.' });
+    user.balance -= amount;
+    db.transactions.push({ id: crypto.randomUUID(), type: 'debit', from: user.accountNumber, fromName: user.name, to: '', toName: label, amount, note: label, at: new Date().toISOString(), userId: user.id });
+    saveData(db);
+    return send(res, 200, { user: publicUser(user) });
+  }
+
   if (url.pathname === '/api/history' && req.method === 'GET') {
     const user = authUser(req, db);
     if (!user) return send(res, 401, { error: 'Not logged in.' });

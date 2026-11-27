@@ -8,144 +8,246 @@
   :root{--blue:#06275E;--blue2:#0B3D91;--black:#0A0A0F;--bg:#070B16;--card:#0E1626;--line:#1C2B45;--text:#EAF0FA;--muted:#93A5C4;--good:#4ADE80;--bad:#F87171}
   *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   body{margin:0;background:var(--bg);color:var(--text);min-height:100vh}
-  .wrap{max-width:460px;margin:0 auto;padding:20px 16px 48px}
-  .logo{display:flex;align-items:center;gap:10px;margin:8px 0 20px}
-  .tile{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--blue2),var(--blue));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#fff;position:relative}
-  .tile:after{content:"";position:absolute;left:9px;right:9px;bottom:8px;height:3px;border-radius:2px;background:#7FB2FF;opacity:.8}
-  .logo b{font-size:20px;letter-spacing:.3px}
-  .panel{background:linear-gradient(135deg,var(--blue2),var(--blue) 55%,var(--black));border-radius:20px;padding:22px;margin-bottom:16px}
-  .panel .muted{color:#B9C9E6;font-size:13px}
-  .bal{font-size:34px;font-weight:800;margin:6px 0}
-  .row{display:flex;gap:10px}
-  button{cursor:pointer;border:0;border-radius:12px;padding:13px 16px;font-weight:700;font-size:15px;background:var(--blue2);color:#fff;flex:1}
-  button.black{background:var(--black);border:1px solid var(--line)}
-  button:disabled{opacity:.5}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+  .wrap{max-width:460px;margin:0 auto;padding:18px 16px 96px}
+  .logo{display:flex;align-items:center;gap:10px}
+  .tile{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--blue2),var(--blue));display:flex;align-items:center;justify-content:center}
+  h1{font-size:20px;margin:0}.sub{color:var(--muted);font-size:13px;margin:2px 0 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px}
+  .balcard{background:linear-gradient(135deg,var(--blue2),var(--black));border-radius:20px;padding:20px;margin-top:16px}
+  .bal{font-size:32px;font-weight:800;margin:6px 0}
   label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
-  input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0A1220;color:var(--text);font-size:16px}
-  .muted{color:var(--muted);font-size:13px}
-  .err{color:var(--bad);font-size:14px;min-height:18px}
-  .ok{color:var(--good);font-size:14px;min-height:18px}
-  .tx{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}
-  .tx:last-child{border-bottom:0}
-  .credit{color:var(--good)} .debit{color:var(--bad)}
-  .hidden{display:none}
-  a{color:#7FB2FF;cursor:pointer}
-  h2{margin:4px 0 6px;font-size:19px}
+  input,select{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#0A1120;color:var(--text);font-size:16px}
+  button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--blue2);color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:16px}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .msg{margin-top:12px;font-size:14px;min-height:20px}.ok{color:var(--good)}.err{color:var(--bad)}
+  .tx{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .tx:last-child{border-bottom:0}.muted{color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+  .qa{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 6px;text-align:center;cursor:pointer;font-size:12.5px}
+  .qa .ic{font-size:21px;display:block;margin-bottom:6px}
+  .screen{display:none}.screen.on{display:block}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#0A0F1D;border-top:1px solid var(--line)}
+  nav .in{max-width:460px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+  nav button{background:none;border:0;color:var(--muted);font-size:11.5px;padding:10px 0 12px;margin:0;cursor:pointer}
+  nav button.on{color:#fff}nav .ic{font-size:19px;display:block}
+  .vcard{background:linear-gradient(135deg,var(--blue2),var(--black));border-radius:20px;padding:22px;margin-top:16px;min-height:180px}
+  .chip{width:42px;height:30px;border-radius:6px;background:linear-gradient(135deg,#D8B45A,#B8912F);margin:16px 0}
+  .amt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .amt button{background:#0A1120;border:1px solid var(--line);color:var(--text);margin-top:8px;padding:10px 0;font-size:14px}
+  .amt button.sel{border-color:var(--blue2);background:var(--blue)}
+  a{color:#7FB0FF}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="logo"><div class="tile">T</div><b>Tranquil Pay</b></div>
-
-  <!-- Auth -->
-  <div id="auth" class="card">
-    <h2 id="authTitle">Create your account</h2>
-    <p class="muted">Demo money only — never use a real banking password here.</p>
-    <div id="nameField"><label>Full name</label><input id="name" autocomplete="name"></div>
-    <label>Phone number</label><input id="phone" inputmode="tel" autocomplete="tel" placeholder="e.g. 09033405010">
-    <label>Password</label><input id="password" type="password">
-    <p class="err" id="authErr"></p>
-    <button id="authBtn">Create account</button>
-    <p class="muted" style="margin-top:12px"><span id="authSwitchText">Already have an account?</span> <a id="authSwitch">Log in</a></p>
+  <!-- AUTH -->
+  <div id="auth">
+    <div class="logo"><div class="tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 4h12M12 4v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3 17c2.5 2 5 2 7.5 0s5-2 7.5 0 3 1.6 4 .8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><div><h1>Tranquil Pay</h1><p class="sub">Send and receive money, together.</p></div></div>
+    <div class="card" id="regBox">
+      <h3 style="margin:0 0 4px">Create your account</h3><p class="sub">Demo money only — never use a real banking password.</p>
+      <label>Full name</label><input id="rName" placeholder="e.g. Chidi Okafor">
+      <label>Phone number</label><input id="rPhone" inputmode="numeric" placeholder="e.g. 08031234567">
+      <label>Password</label><input id="rPass" type="password" placeholder="Choose a password">
+      <button onclick="register()">Create account</button>
+      <p class="sub" style="margin-top:12px">Already have an account? <a href="#" onclick="toggleAuth(false);return false">Log in</a></p>
+    </div>
+    <div class="card" id="loginBox" style="display:none">
+      <h3 style="margin:0 0 4px">Welcome back</h3>
+      <label>Phone number</label><input id="lPhone" inputmode="numeric">
+      <label>Password</label><input id="lPass" type="password">
+      <button onclick="login()">Log in</button>
+      <p class="sub" style="margin-top:12px">New here? <a href="#" onclick="toggleAuth(true);return false">Create an account</a></p>
+    </div>
+    <div class="msg" id="authMsg"></div>
   </div>
 
-  <!-- App -->
-  <div id="app" class="hidden">
-    <div class="panel">
-      <div class="muted">Wallet balance (demo)</div>
-      <div class="bal" id="balance">₦0</div>
-      <div class="muted"><span id="userName"></span> · Account: <b id="acct"></b> · Bank: Tranquil Pay</div>
+  <!-- APP -->
+  <div id="app" style="display:none">
+    <!-- HOME -->
+    <div class="screen on" id="scr-home">
+      <div class="logo"><div class="tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 4h12M12 4v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3 17c2.5 2 5 2 7.5 0s5-2 7.5 0 3 1.6 4 .8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><div><h1 id="hiName">Hello</h1><p class="sub">Bank: Tranquil Pay</p></div></div>
+      <div class="balcard"><div class="sub" style="color:#B9C8E8">Available balance</div><div class="bal" id="bal">₦0</div><div class="sub" style="color:#C9D6F2">Account number: <b id="acct"></b></div></div>
+      <div class="grid">
+        <div class="qa" onclick="go('send')"><span class="ic">💸</span>Send</div>
+        <div class="qa" onclick="go('add')"><span class="ic">➕</span>Add money</div>
+        <div class="qa" onclick="go('airtime')"><span class="ic">📱</span>Airtime</div>
+        <div class="qa" onclick="go('bills')"><span class="ic">🧾</span>Bills</div>
+        <div class="qa" onclick="go('card')"><span class="ic">💳</span>My card</div>
+        <div class="qa" onclick="go('history')"><span class="ic">🕘</span>History</div>
+        <div class="qa" onclick="copyAcct()"><span class="ic">📋</span>Copy acct</div>
+        <div class="qa" onclick="logout()"><span class="ic">🚪</span>Log out</div>
+      </div>
+      <div class="card"><h3 style="margin:0 0 6px">Recent activity</h3><div id="recent"><p class="sub">No transactions yet.</p></div></div>
     </div>
 
-    <div class="card">
-      <h2>Add demo money</h2>
-      <label>Amount (₦)</label><input id="addAmt" type="number" min="1" placeholder="5000">
-      <p class="ok" id="addMsg"></p>
-      <button class="black" id="addBtn">Add money</button>
+    <!-- SEND -->
+    <div class="screen" id="scr-send">
+      <h1>Send money</h1><p class="sub">To any Tranquil Pay user, by account number.</p>
+      <div class="card">
+        <label>Recipient account number</label><input id="sAcct" inputmode="numeric" placeholder="10 digits">
+        <label>Amount (₦)</label><input id="sAmt" type="number" min="1" placeholder="e.g. 1500">
+        <button onclick="sendMoney()">Send</button><div class="msg" id="sendMsg"></div>
+      </div>
     </div>
 
-    <div class="card">
-      <h2>Send to another user</h2>
-      <label>Recipient account number (their phone's last 10 digits)</label><input id="toAcct" inputmode="numeric" placeholder="10-digit account number">
-      <label>Amount (₦)</label><input id="sendAmt" type="number" min="1" placeholder="1000">
-      <label>Note (optional)</label><input id="sendNote" placeholder="What's it for?">
-      <p class="err" id="sendErr"></p><p class="ok" id="sendMsg"></p>
-      <button id="sendBtn">Send money</button>
+    <!-- ADD -->
+    <div class="screen" id="scr-add">
+      <h1>Add money</h1><p class="sub">Demo top-up — free, instant, not real money.</p>
+      <div class="card">
+        <label>Amount (₦)</label><input id="aAmt" type="number" min="1" placeholder="e.g. 5000">
+        <button onclick="addMoney()">Add demo money</button><div class="msg" id="addMsg"></div>
+      </div>
+      <div class="card"><h3 style="margin:0 0 6px">Receive money</h3><p class="sub">Give people your Tranquil Pay account number:</p><p style="font-size:20px;font-weight:800" id="acct2"></p></div>
     </div>
 
-    <div class="card">
-      <h2>History</h2>
-      <div id="history"><p class="muted">No transactions yet.</p></div>
+    <!-- AIRTIME -->
+    <div class="screen" id="scr-airtime">
+      <h1>Airtime &amp; Data</h1><p class="sub">Demo purchase — debits your Tranquil Pay balance.</p>
+      <div class="card">
+        <label>Type</label><select id="tType"><option value="Airtime">Airtime</option><option value="Data">Data bundle</option></select>
+        <label>Network</label><select id="tNet"><option>MTN</option><option>Airtel</option><option>Glo</option><option>9mobile</option></select>
+        <label>Phone number</label><input id="tPhone" inputmode="numeric" placeholder="e.g. 08031234567">
+        <label>Amount (₦)</label>
+        <div class="amt" id="amtRow">
+          <button type="button" onclick="pickAmt(100,this)">₦100</button>
+          <button type="button" onclick="pickAmt(200,this)">₦200</button>
+          <button type="button" onclick="pickAmt(500,this)">₦500</button>
+          <button type="button" onclick="pickAmt(1000,this)">₦1,000</button>
+        </div>
+        <input id="tAmt" type="number" min="1" placeholder="Or type an amount" style="margin-top:10px">
+        <button onclick="buyAirtime()">Buy</button><div class="msg" id="airMsg"></div>
+      </div>
     </div>
 
-    <button class="black" id="logoutBtn">Log out</button>
+    <!-- BILLS -->
+    <div class="screen" id="scr-bills">
+      <h1>Pay bills</h1><p class="sub">Demo payment — debits your Tranquil Pay balance.</p>
+      <div class="card">
+        <label>Bill</label><select id="bType">
+          <option value="Electricity">Electricity (prepaid meter)</option>
+          <option value="DStv">DStv subscription</option>
+          <option value="GOtv">GOtv subscription</option>
+          <option value="Startimes">Startimes subscription</option>
+          <option value="Water">Water bill</option>
+          <option value="Internet">Internet (Spectranet / Smile)</option>
+        </select>
+        <label>Customer / meter / smartcard number</label><input id="bRef" inputmode="numeric" placeholder="e.g. 04512345678">
+        <label>Amount (₦)</label><input id="bAmt" type="number" min="1" placeholder="e.g. 3000">
+        <button onclick="payBill()">Pay bill</button><div class="msg" id="billMsg"></div>
+      </div>
+    </div>
+
+    <!-- CARD -->
+    <div class="screen" id="scr-card">
+      <h1>My card</h1><p class="sub">Your virtual Tranquil card (demo).</p>
+      <div class="vcard">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>TRANQUIL CARD</b><span class="sub" style="color:#C9D6F2">debit</span></div>
+        <div class="chip"></div>
+        <div style="font-size:19px;letter-spacing:2px" id="cardNum">5399 •••• •••• 0000</div>
+        <div style="display:flex;justify-content:space-between;margin-top:14px"><span class="sub" style="color:#C9D6F2" id="cardName">CARD HOLDER</span><span class="sub" style="color:#C9D6F2">EXP 12/29</span></div>
+      </div>
+      <div class="card"><p class="sub">This is a demo virtual card for display inside Tranquil Pay. A real card comes later through a licensed partner.</p></div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="screen" id="scr-history">
+      <h1>History</h1><p class="sub">Everything in and out of your wallet.</p>
+      <div class="card"><div id="hist"><p class="sub">No transactions yet.</p></div></div>
+    </div>
   </div>
 </div>
 
+<nav id="tabbar" style="display:none"><div class="in">
+  <button data-s="home" class="on" onclick="go('home')"><span class="ic">🏠</span>Home</button>
+  <button data-s="send" onclick="go('send')"><span class="ic">💸</span>Send</button>
+  <button data-s="airtime" onclick="go('airtime')"><span class="ic">📱</span>Airtime</button>
+  <button data-s="bills" onclick="go('bills')"><span class="ic">🧾</span>Bills</button>
+  <button data-s="history" onclick="go('history')"><span class="ic">🕘</span>History</button>
+</div></nav>
+
 <script>
 let token = localStorage.getItem('tp_token') || '';
-let mode = 'register';
+let me = null;
 const $ = id => document.getElementById(id);
-const naira = n => '₦' + Number(n).toLocaleString('en-NG');
+const fmt = n => '₦' + Number(n).toLocaleString('en-NG');
 
-async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) } });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Something went wrong');
-  return data;
+async function api(path, body) {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong');
+  return d;
 }
-function showApp(user) {
-  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('balance').textContent = naira(user.balance);
-  $('userName').textContent = user.name; $('acct').textContent = user.accountNumber;
-  loadHistory();
+function toggleAuth(reg) { $('regBox').style.display = reg ? 'block' : 'none'; $('loginBox').style.display = reg ? 'none' : 'block'; $('authMsg').textContent = ''; }
+function showAuth() { $('auth').style.display = 'block'; $('app').style.display = 'none'; $('tabbar').style.display = 'none'; }
+function showApp() { $('auth').style.display = 'none'; $('app').style.display = 'block'; $('tabbar').style.display = 'block'; render(); loadHistory(); }
+function render() {
+  if (!me) return;
+  $('hiName').textContent = 'Hello, ' + me.name.split(' ')[0];
+  $('bal').textContent = fmt(me.balance);
+  $('acct').textContent = me.accountNumber; $('acct2').textContent = me.accountNumber;
+  $('cardName').textContent = me.name.toUpperCase();
+  $('cardNum').textContent = '5399 •••• •••• ' + me.accountNumber.slice(-4);
+}
+function go(s) {
+  document.querySelectorAll('.screen').forEach(e => e.classList.remove('on'));
+  $('scr-' + s).classList.add('on');
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  if (s === 'history' || s === 'home') loadHistory();
+  window.scrollTo(0, 0);
+}
+function copyAcct() { if (navigator.clipboard) navigator.clipboard.writeText(me.accountNumber); alert('Account number copied: ' + me.accountNumber); }
+function pickAmt(v, el) { $('tAmt').value = v; document.querySelectorAll('#amtRow button').forEach(b => b.classList.remove('sel')); el.classList.add('sel'); }
+
+async function register() {
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Creating…';
+  try { const d = await api('/api/register', { name: $('rName').value.trim(), phone: $('rPhone').value.trim(), password: $('rPass').value }); token = d.token; me = d.user; localStorage.setItem('tp_token', token); showApp(); }
+  catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
+}
+async function login() {
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Logging in…';
+  try { const d = await api('/api/login', { phone: $('lPhone').value.trim(), password: $('lPass').value }); token = d.token; me = d.user; localStorage.setItem('tp_token', token); showApp(); }
+  catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
+}
+function logout() { token = ''; me = null; localStorage.removeItem('tp_token'); showAuth(); }
+async function refreshMe() { try { const d = await api('/api/me'); me = d.user; render(); } catch (e) { logout(); } }
+async function addMoney() {
+  const m = $('addMsg'); m.className = 'msg'; m.textContent = 'Adding…';
+  try { const d = await api('/api/add-money', { amount: Number($('aAmt').value) }); me = d.user; render(); m.className = 'msg ok'; m.textContent = 'Added! New balance: ' + fmt(me.balance); loadHistory(); }
+  catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+}
+async function sendMoney() {
+  const m = $('sendMsg'); m.className = 'msg'; m.textContent = 'Sending…';
+  try { const amt = Number($('sAmt').value); const d = await api('/api/transfer', { accountNumber: $('sAcct').value.trim(), amount: amt }); me = d.user; render(); m.className = 'msg ok'; m.textContent = 'Sent ' + fmt(amt) + ' to ' + d.recipientName + '. New balance: ' + fmt(me.balance); loadHistory(); }
+  catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+}
+async function spend(body, m) {
+  m.className = 'msg'; m.textContent = 'Processing…';
+  try { const d = await api('/api/spend', body); me = d.user; render(); m.className = 'msg ok'; m.textContent = 'Done! ' + body.label + ' — new balance: ' + fmt(me.balance); loadHistory(); }
+  catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+}
+function buyAirtime() {
+  const label = $('tType').value + ' (' + $('tNet').value + ') for ' + $('tPhone').value.trim();
+  spend({ type: $('tType').value.toLowerCase(), label, amount: Number($('tAmt').value) }, $('airMsg'));
+}
+function payBill() {
+  const label = $('bType').value + ' — ' + $('bRef').value.trim();
+  spend({ type: 'bill', label, amount: Number($('bAmt').value) }, $('billMsg'));
+}
+function txHtml(t) {
+  const inTx = t.type === 'credit';
+  const sign = inTx ? '+' : '−';
+  const col = inTx ? 'var(--good)' : 'var(--bad)';
+  let label = t.note || '';
+  if (!label || label === 'Added demo money') label = inTx ? ('From ' + (t.fromName || t.from || 'Demo funding')) : ('To ' + (t.toName || t.to || ''));
+  const when = new Date(t.at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return '<div class="tx"><span>' + label + '<br><span class="muted">' + when + '</span></span><b style="color:' + col + '">' + sign + fmt(t.amount) + '</b></div>';
 }
 async function loadHistory() {
-  try {
-    const { transactions } = await api('/api/history');
-    $('history').innerHTML = transactions.length ? transactions.map(t => `
-      <div class="tx"><div><b>${t.type === 'credit' ? 'From ' + (t.fromName || t.from) : 'To ' + (t.toName || t.to)}</b>
-      <div class="muted">${new Date(t.at).toLocaleString()}${t.note ? ' · ' + t.note : ''}</div></div>
-      <b class="${t.type}">${t.type === 'credit' ? '+' : '−'}${naira(t.amount)}</b></div>`).join('')
-      : '<p class="muted">No transactions yet.</p>';
-  } catch {}
+  if (!token) return;
+  try { const d = await api('/api/history'); const txs = d.transactions || []; $('hist').innerHTML = txs.length ? txs.map(txHtml).join('') : '<p class="sub">No transactions yet.</p>'; $('recent').innerHTML = txs.length ? txs.slice(0, 4).map(txHtml).join('') : '<p class="sub">No transactions yet.</p>'; }
+  catch (e) {}
 }
-$('authSwitch').onclick = () => {
-  mode = mode === 'register' ? 'login' : 'register';
-  $('authTitle').textContent = mode === 'register' ? 'Create your account' : 'Welcome back';
-  $('authBtn').textContent = mode === 'register' ? 'Create account' : 'Log in';
-  $('nameField').style.display = mode === 'register' ? 'block' : 'none';
-  $('authSwitchText').textContent = mode === 'register' ? 'Already have an account?' : 'New here?';
-  $('authSwitch').textContent = mode === 'register' ? 'Log in' : 'Create account';
-  $('authErr').textContent = '';
-};
-$('authBtn').onclick = async () => {
-  $('authErr').textContent = '';
-  try {
-    const body = mode === 'register'
-      ? { name: $('name').value, phone: $('phone').value, password: $('password').value }
-      : { phone: $('phone').value, password: $('password').value };
-    const data = await api(mode === 'register' ? '/api/register' : '/api/login', { method: 'POST', body: JSON.stringify(body) });
-    token = data.token; localStorage.setItem('tp_token', token);
-    showApp(data.user);
-  } catch (e) { $('authErr').textContent = e.message; }
-};
-$('addBtn').onclick = async () => {
-  $('addMsg').textContent = '';
-  try { const d = await api('/api/add-money', { method: 'POST', body: JSON.stringify({ amount: $('addAmt').value }) }); showApp(d.user); $('addMsg').textContent = 'Demo money added.'; }
-  catch (e) { $('addMsg').textContent = e.message; }
-};
-$('sendBtn').onclick = async () => {
-  $('sendErr').textContent = ''; $('sendMsg').textContent = '';
-  try {
-    const d = await api('/api/transfer', { method: 'POST', body: JSON.stringify({ accountNumber: $('toAcct').value, amount: $('sendAmt').value, note: $('sendNote').value }) });
-    $('sendMsg').textContent = 'Sent to ' + d.recipientName + ' successfully.';
-    showApp(d.user);
-  } catch (e) { $('sendErr').textContent = e.message; }
-};
-$('logoutBtn').onclick = () => { token = ''; localStorage.removeItem('tp_token'); location.reload(); };
-if (token) api('/api/me').then(d => showApp(d.user)).catch(() => { token = ''; localStorage.removeItem('tp_token'); });
+if (token) refreshMe().then(() => { if (me) showApp(); else showAuth(); }); else showAuth();
 </script>
 </body>
 </html>
