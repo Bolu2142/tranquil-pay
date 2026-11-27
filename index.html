@@ -47,9 +47,17 @@
       <h3 style="margin:0 0 4px">Create your account</h3><p class="sub">Demo money only — never use a real banking password.</p>
       <label>Full name</label><input id="rName" placeholder="e.g. Chidi Okafor">
       <label>Phone number</label><input id="rPhone" inputmode="numeric" placeholder="e.g. 08031234567">
+      <label>Email address</label><input id="rEmail" type="email" placeholder="e.g. you@example.com">
       <label>Password</label><input id="rPass" type="password" placeholder="Choose a password">
       <button onclick="register()">Create account</button>
       <p class="sub" style="margin-top:12px">Already have an account? <a href="#" onclick="toggleAuth(false);return false">Log in</a></p>
+    </div>
+    <div class="card" id="verifyBox" style="display:none">
+      <h3 style="margin:0 0 4px">Verify your email</h3><p class="sub">We sent a 6-digit code to <b id="vEmail"></b>. It expires in 10 minutes.</p>
+      <div class="msg err" id="devCodeBox" style="display:none"></div>
+      <label>Verification code</label><input id="vCode" inputmode="numeric" maxlength="6" placeholder="6 digits" style="letter-spacing:6px;font-size:20px;text-align:center">
+      <button onclick="verifyCode()">Verify &amp; create account</button>
+      <p class="sub" style="margin-top:12px">Didn't get it? <a href="#" onclick="resendCode();return false">Resend code</a> · <a href="#" onclick="backToReg();return false">Start over</a></p>
     </div>
     <div class="card" id="loginBox" style="display:none">
       <h3 style="margin:0 0 4px">Welcome back</h3>
@@ -66,13 +74,15 @@
     <!-- HOME -->
     <div class="screen on" id="scr-home">
       <div class="logo"><div class="tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 4h12M12 4v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3 17c2.5 2 5 2 7.5 0s5-2 7.5 0 3 1.6 4 .8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><div><h1 id="hiName">Hello</h1><p class="sub">Bank: Tranquil Pay</p></div></div>
-      <div class="balcard"><div class="sub" style="color:#B9C8E8">Available balance</div><div class="bal" id="bal">₦0</div><div class="sub" style="color:#C9D6F2">Account number: <b id="acct"></b></div></div>
+      <div class="balcard"><div style="display:flex;justify-content:space-between;align-items:center"><div class="sub" style="color:#B9C8E8">Available balance</div><button class="small ghost" style="border:0;font-size:17px;padding:2px 6px" onclick="toggleBal()" id="eyeBtn">👁️</button></div><div class="bal" id="bal">₦0</div><div class="sub" style="color:#C9D6F2">Account number: <b id="acct"></b></div></div>
       <div class="grid">
         <div class="qa" onclick="go('send')"><span class="ic">💸</span>Send</div>
         <div class="qa" onclick="go('add')"><span class="ic">➕</span>Add money</div>
         <div class="qa" onclick="go('airtime')"><span class="ic">📱</span>Airtime</div>
         <div class="qa" onclick="go('bills')"><span class="ic">🧾</span>Bills</div>
         <div class="qa" onclick="go('card')"><span class="ic">💳</span>My card</div>
+        <div class="qa" onclick="go('gift')"><span class="ic">🎁</span>Gift cards</div>
+        <div class="qa" onclick="go('flights')"><span class="ic">✈️</span>Flights</div>
         <div class="qa" onclick="go('history')"><span class="ic">🕘</span>History</div>
         <div class="qa" onclick="copyAcct()"><span class="ic">📋</span>Copy acct</div>
         <div class="qa" onclick="logout()"><span class="ic">🚪</span>Log out</div>
@@ -149,6 +159,40 @@
       <div class="card"><p class="sub">This is a demo virtual card for display inside Tranquil Pay. A real card comes later through a licensed partner.</p></div>
     </div>
 
+    <!-- GIFT CARDS -->
+    <div class="screen" id="scr-gift">
+      <h1>Gift cards</h1><p class="sub">Demo purchase — debits your Tranquil Pay balance. You get a demo card code instantly.</p>
+      <div class="card">
+        <label>Brand</label><select id="gBrand">
+          <option>Amazon</option><option>Apple / iTunes</option><option>Google Play</option><option>Steam</option><option>Netflix</option><option>Spotify</option><option>Visa Prepaid</option><option>PlayStation</option><option>Xbox</option>
+        </select>
+        <label>Amount (₦)</label>
+        <div class="amt" id="gAmtRow">
+          <button type="button" onclick="pickGAmt(1000,this)">₦1,000</button>
+          <button type="button" onclick="pickGAmt(2500,this)">₦2,500</button>
+          <button type="button" onclick="pickGAmt(5000,this)">₦5,000</button>
+          <button type="button" onclick="pickGAmt(10000,this)">₦10,000</button>
+        </div>
+        <input id="gAmt" type="number" min="100" placeholder="Or type an amount" style="margin-top:10px">
+        <label>Deliver to email</label><input id="gEmail" type="email" placeholder="Email for the card code">
+        <button onclick="buyGift()">Buy gift card</button><div class="msg" id="giftMsg"></div>
+        <div class="card" id="giftResult" style="display:none;background:#0A1120;margin-top:14px"><p class="sub" style="margin:0">Your demo gift card code:</p><p style="font-size:19px;font-weight:800;letter-spacing:2px" id="giftCode"></p><p class="sub">Demo code — a real card code is delivered by the gift-card partner once connected.</p></div>
+      </div>
+    </div>
+
+    <!-- FLIGHTS -->
+    <div class="screen" id="scr-flights">
+      <h1>Flight tickets</h1><p class="sub">Demo booking — prices are examples; booking debits your Tranquil Pay balance and issues a demo reference.</p>
+      <div class="card">
+        <label>From</label><select id="fFrom"><option>Lagos (LOS)</option><option>Abuja (ABV)</option><option>Port Harcourt (PHC)</option><option>Kano (KAN)</option><option>Enugu (ENU)</option><option>London (LHR)</option><option>Dubai (DXB)</option><option>New York (JFK)</option></select>
+        <label>To</label><select id="fTo"><option>Abuja (ABV)</option><option>Lagos (LOS)</option><option>Port Harcourt (PHC)</option><option>Kano (KAN)</option><option>Enugu (ENU)</option><option>London (LHR)</option><option>Dubai (DXB)</option><option>New York (JFK)</option></select>
+        <label>Departure date</label><input id="fDate" type="date">
+        <label>Passengers</label><select id="fPax"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <button onclick="searchFlights()">Search flights</button><div class="msg" id="flightMsg"></div>
+      </div>
+      <div id="flightResults"></div>
+    </div>
+
     <!-- HISTORY -->
     <div class="screen" id="scr-history">
       <h1>History</h1><p class="sub">Everything in and out of your wallet.</p>
@@ -183,7 +227,8 @@ function showApp() { $('auth').style.display = 'none'; $('app').style.display = 
 function render() {
   if (!me) return;
   $('hiName').textContent = 'Hello, ' + me.name.split(' ')[0];
-  $('bal').textContent = fmt(me.balance);
+  $('bal').textContent = balHidden ? '₦ ••••••' : fmt(me.balance);
+  $('eyeBtn').textContent = balHidden ? '🙈' : '👁️';
   $('acct').textContent = me.accountNumber; $('acct2').textContent = me.accountNumber;
   $('cardName').textContent = me.name.toUpperCase();
   $('cardNum').textContent = '5399 •••• •••• ' + me.accountNumber.slice(-4);
@@ -195,14 +240,80 @@ function go(s) {
   if (s === 'history' || s === 'home') loadHistory();
   window.scrollTo(0, 0);
 }
+let balHidden = localStorage.getItem('tp_hidebal') === '1';
+function toggleBal() { balHidden = !balHidden; localStorage.setItem('tp_hidebal', balHidden ? '1' : '0'); render(); }
+function pickGAmt(v, el) { $('gAmt').value = v; document.querySelectorAll('#gAmtRow button').forEach(b => b.classList.remove('sel')); el.classList.add('sel'); }
+function demoCode(prefix) { const c = () => Math.random().toString(36).slice(2, 6).toUpperCase(); return prefix + '-' + c() + '-' + c() + '-' + c(); }
+async function buyGift() {
+  const amt = Number($('gAmt').value);
+  const brand = $('gBrand').value;
+  const m = $('giftMsg'); m.className = 'msg'; m.textContent = 'Processing…';
+  try {
+    const d = await api('/api/spend', { type: 'giftcard', label: 'Gift card: ' + brand, amount: amt });
+    me = d.user; render();
+    $('giftCode').textContent = demoCode('TP');
+    $('giftResult').style.display = 'block';
+    m.className = 'msg ok'; m.textContent = 'Gift card bought! ' + brand + ' ' + fmt(amt) + ' — new balance: ' + fmt(me.balance);
+    loadHistory();
+  } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+}
+const AIRLINES = [['Air Peace', 1], ['Arik Air', 1.08], ['Ibom Air', 0.95], ['United Nigeria', 1.02], ['Max Air', 0.9]];
+function routeBase(from, to) {
+  const intl = /LHR|DXB|JFK/.test(from) || /LHR|DXB|JFK/.test(to);
+  let seed = 0; const s = from + to; for (let i = 0; i < s.length; i++) seed = (seed * 31 + s.charCodeAt(i)) % 9973;
+  return Math.round(((intl ? 380000 : 95000) + seed * (intl ? 90 : 12)) / 100) * 100;
+}
+function searchFlights() {
+  const from = $('fFrom').value, to = $('fTo').value, date = $('fDate').value, pax = Number($('fPax').value);
+  const m = $('flightMsg');
+  if (from === to) { m.className = 'msg err'; m.textContent = 'From and To cannot be the same city.'; return; }
+  if (!date) { m.className = 'msg err'; m.textContent = 'Pick a departure date.'; return; }
+  m.className = 'msg'; m.textContent = '';
+  const base = routeBase(from, to);
+  const times = ['07:00', '10:30', '13:45', '17:20', '20:05'];
+  $('flightResults').innerHTML = AIRLINES.map((a, i) => {
+    const price = Math.round(base * a[1] / 100) * 100 * pax;
+    return '<div class="card" style="display:flex;justify-content:space-between;align-items:center"><div><b>' + a[0] + '</b><br><span class="sub">' + from + ' → ' + to + '<br>' + date + ' · ' + times[i] + ' · ' + pax + ' passenger' + (pax > 1 ? 's' : '') + '</span></div><div style="text-align:right"><b>' + fmt(price) + '</b><br><button class="small" style="width:auto;padding:9px 14px;font-size:14px;margin-top:6px" onclick="bookFlight(\'' + a[0] + '\',' + price + ')">Book</button></div></div>';
+  }).join('');
+}
+async function bookFlight(airline, price) {
+  const m = $('flightMsg'); m.className = 'msg'; m.textContent = 'Booking…';
+  const label = 'Flight: ' + airline + ' ' + $('fFrom').value + ' → ' + $('fTo').value + ' ' + $('fDate').value;
+  try {
+    const d = await api('/api/spend', { type: 'flight', label, amount: price });
+    me = d.user; render();
+    m.className = 'msg ok'; m.textContent = 'Booked! ' + airline + ' — booking reference ' + demoCode('TPF') + '. New balance: ' + fmt(me.balance) + '. (Demo booking — real tickets come via a flight partner.)';
+    loadHistory();
+  } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+}
 function copyAcct() { if (navigator.clipboard) navigator.clipboard.writeText(me.accountNumber); alert('Account number copied: ' + me.accountNumber); }
 function pickAmt(v, el) { $('tAmt').value = v; document.querySelectorAll('#amtRow button').forEach(b => b.classList.remove('sel')); el.classList.add('sel'); }
 
+let pendingEmail = '';
 async function register() {
-  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Creating…';
-  try { const d = await api('/api/register', { name: $('rName').value.trim(), phone: $('rPhone').value.trim(), password: $('rPass').value }); token = d.token; me = d.user; localStorage.setItem('tp_token', token); showApp(); }
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Sending your code…';
+  try {
+    const d = await api('/api/register', { name: $('rName').value.trim(), phone: $('rPhone').value.trim(), email: $('rEmail').value.trim(), password: $('rPass').value });
+    pendingEmail = d.email;
+    $('vEmail').textContent = d.email;
+    $('regBox').style.display = 'none'; $('loginBox').style.display = 'none'; $('verifyBox').style.display = 'block';
+    $('authMsg').textContent = '';
+    if (d.devCode) { $('devCodeBox').style.display = 'block'; $('devCodeBox').textContent = 'Demo mode (email provider not connected yet) — your code is: ' + d.devCode; }
+    else $('devCodeBox').style.display = 'none';
+  }
   catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
 }
+async function verifyCode() {
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Verifying…';
+  try { const d = await api('/api/register/verify', { email: pendingEmail, code: $('vCode').value.trim() }); token = d.token; me = d.user; localStorage.setItem('tp_token', token); showApp(); }
+  catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
+}
+async function resendCode() {
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Sending a new code…';
+  try { const d = await api('/api/register/resend', { email: pendingEmail }); $('authMsg').className = 'msg ok'; $('authMsg').textContent = 'New code sent to ' + d.email; if (d.devCode) { $('devCodeBox').style.display = 'block'; $('devCodeBox').textContent = 'Demo mode (email provider not connected yet) — your code is: ' + d.devCode; } }
+  catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
+}
+function backToReg() { $('verifyBox').style.display = 'none'; $('regBox').style.display = 'block'; $('authMsg').textContent = ''; }
 async function login() {
   $('authMsg').className = 'msg'; $('authMsg').textContent = 'Logging in…';
   try { const d = await api('/api/login', { phone: $('lPhone').value.trim(), password: $('lPass').value }); token = d.token; me = d.user; localStorage.setItem('tp_token', token); showApp(); }

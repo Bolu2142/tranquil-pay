@@ -22,6 +22,31 @@ function hashPassword(password, salt) {
 function newToken() { return crypto.randomBytes(24).toString('hex'); }
 
 const sessions = new Map(); // token -> userId
+const pendings = new Map(); // email -> { name, phone, email, salt, passwordHash, codeHash, expires, attempts }
+
+// ---------- Email sending (Resend) ----------
+// Set RESEND_API_KEY in the environment (Render dashboard) to send real emails.
+// MAIL_FROM defaults to Resend's test sender, which can only deliver to the
+// Resend account owner's own email. Verify the tranquilpay.app domain in
+// Resend and set MAIL_FROM=verify@tranquilpay.app to send to anyone.
+async function sendVerificationEmail(to, code) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) { console.log(`[DEV] Verification code for ${to}: ${code}`); return { sent: false, dev: true }; }
+  const from = process.env.MAIL_FROM || 'Tranquil Pay <onboarding@resend.dev>';
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from, to: [to],
+      subject: 'Your Tranquil Pay verification code',
+      text: `Welcome to Tranquil Pay.\n\nYour verification code is: ${code}\n\nIt expires in 10 minutes. If you did not sign up, ignore this email.`,
+      html: `<div style="font-family:system-ui,sans-serif;background:#070B16;color:#EAF0FA;padding:24px"><h2 style="margin:0 0 8px">Tranquil Pay</h2><p>Your verification code is:</p><p style="font-size:32px;font-weight:800;letter-spacing:6px;color:#7FB0FF">${code}</p><p style="color:#93A5C4">It expires in 10 minutes. If you did not sign up, ignore this email.</p></div>`,
+    }),
+  });
+  if (!r.ok) { console.error('Resend error:', r.status, await r.text()); return { sent: false, dev: false }; }
+  return { sent: true, dev: false };
+}
+function hashCode(code, salt) { return crypto.scryptSync(String(code), salt, 32).toString('hex'); }
 
 function send(res, code, obj, type = 'application/json') {
   const body = type === 'application/json' ? JSON.stringify(obj) : obj;
@@ -41,7 +66,7 @@ function authUser(req, db) {
   return db.users.find((u) => u.id === uid) || null;
 }
 function publicUser(u) {
-  return { id: u.id, name: u.name, phone: u.phone, accountNumber: u.accountNumber, balance: u.balance };
+  return { id: u.id, name: u.name, phone: u.phone, email: u.email || '', accountNumber: u.accountNumber, balance: u.balance };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -50,24 +75,74 @@ const server = http.createServer(async (req, res) => {
 
   // ---------- API ----------
   if (url.pathname === '/api/register' && req.method === 'POST') {
-    const { name, phone, password } = await readBody(req);
+    const { name, phone, email, password } = await readBody(req);
+    const cleanEmail = String(email || '').trim().toLowerCase();
     if (!name || !phone || !password || String(password).length < 4)
       return send(res, 400, { error: 'Name, phone and a password of 4+ characters are required.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail))
+      return send(res, 400, { error: 'Enter a valid email address.' });
     if (db.users.some((u) => u.phone === phone))
       return send(res, 400, { error: 'That phone number is already registered.' });
+    if (db.users.some((u) => u.email === cleanEmail))
+      return send(res, 400, { error: 'That email is already registered. Log in instead.' });
     const salt = crypto.randomBytes(16).toString('hex');
-    const user = {
-      id: crypto.randomUUID(),
+    const code = String(crypto.randomInt(100000, 1000000));
+    pendings.set(cleanEmail, {
       name: String(name).trim(),
       phone: String(phone).trim(),
-      accountNumber: String(phone).replace(/\D/g, '').slice(-10).padStart(10, '0'),
+      email: cleanEmail,
       salt, passwordHash: hashPassword(String(password), salt),
+      codeHash: hashCode(code, salt),
+      expires: Date.now() + 10 * 60 * 1000,
+      attempts: 0,
+    });
+    const mail = await sendVerificationEmail(cleanEmail, code);
+    const out = { needsCode: true, email: cleanEmail, emailSent: mail.sent };
+    if (mail.dev) out.devCode = code; // only when no email provider is configured yet
+    return send(res, 200, out);
+  }
+
+  if (url.pathname === '/api/register/verify' && req.method === 'POST') {
+    const { email, code } = await readBody(req);
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const p = pendings.get(cleanEmail);
+    if (!p) return send(res, 400, { error: 'No pending sign-up for that email. Start again.' });
+    if (Date.now() > p.expires) { pendings.delete(cleanEmail); return send(res, 400, { error: 'Code expired. Start again to get a new one.' }); }
+    p.attempts += 1;
+    if (p.attempts > 5) { pendings.delete(cleanEmail); return send(res, 400, { error: 'Too many wrong attempts. Start again.' }); }
+    if (hashCode(String(code || '').trim(), p.salt) !== p.codeHash)
+      return send(res, 400, { error: 'Wrong code. Check your email and try again.' });
+    pendings.delete(cleanEmail);
+    if (db.users.some((u) => u.phone === p.phone))
+      return send(res, 400, { error: 'That phone number is already registered.' });
+    const user = {
+      id: crypto.randomUUID(),
+      name: p.name,
+      phone: p.phone,
+      email: p.email,
+      accountNumber: String(p.phone).replace(/\D/g, '').slice(-10).padStart(10, '0'),
+      salt: p.salt, passwordHash: p.passwordHash,
       balance: 0,
       createdAt: new Date().toISOString(),
     };
     db.users.push(user); saveData(db);
     const token = newToken(); sessions.set(token, user.id);
     return send(res, 200, { token, user: publicUser(user) });
+  }
+
+  if (url.pathname === '/api/register/resend' && req.method === 'POST') {
+    const { email } = await readBody(req);
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const p = pendings.get(cleanEmail);
+    if (!p) return send(res, 400, { error: 'No pending sign-up for that email. Start again.' });
+    const code = String(crypto.randomInt(100000, 1000000));
+    p.codeHash = hashCode(code, p.salt);
+    p.expires = Date.now() + 10 * 60 * 1000;
+    p.attempts = 0;
+    const mail = await sendVerificationEmail(cleanEmail, code);
+    const out = { needsCode: true, email: cleanEmail, emailSent: mail.sent };
+    if (mail.dev) out.devCode = code;
+    return send(res, 200, out);
   }
 
   if (url.pathname === '/api/login' && req.method === 'POST') {
