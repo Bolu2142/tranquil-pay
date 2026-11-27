@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: tranquil-pay
+    env: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js

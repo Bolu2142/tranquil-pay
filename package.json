@@ -1,0 +1,1 @@
+{"description":"Tranquil Pay - multi-user demo wallet (demo money only)","engines":{"node":">=18"},"main":"server.js","name":"tranquil-pay","scripts":{"start":"node server.js"},"version":"1.0.0"}
