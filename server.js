@@ -126,8 +126,9 @@ const server = http.createServer(async (req, res) => {
 
   // ---------- Static front-end ----------
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  const filePath = path.join(PUBLIC_DIR, file);
-  if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath)) return send(res, 404, 'Not found', 'text/plain');
+  let filePath = path.join(PUBLIC_DIR, file);
+  if (!fs.existsSync(filePath)) filePath = path.join(__dirname, file);
+  if ((!filePath.startsWith(PUBLIC_DIR) && !filePath.startsWith(__dirname)) || !fs.existsSync(filePath)) return send(res, 404, 'Not found', 'text/plain');
   const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
   return send(res, 200, fs.readFileSync(filePath), types[path.extname(filePath)] || 'text/plain');
 });
