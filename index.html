@@ -53,10 +53,17 @@
   .rpill{display:block;width:max-content;margin:6px auto 10px;background:#0f2f1d;color:#4ade80;border:1px solid #1d5c38;padding:4px 14px;border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.4px}
   .rdash{border:none;border-top:2px dashed var(--line);margin:14px 0}
   .rrow{display:flex;justify-content:space-between;gap:14px;padding:8px 0;font-size:14px}
-  .rrow span:first-child{color:var(--mut)} .rrow span:last-child{font-weight:600;text-align:right}
-  .rfoot{text-align:center;color:var(--mut);font-size:12.5px;margin-top:12px}
+  .rrow span:first-child{color:var(--muted)} .rrow span:last-child{font-weight:600;text-align:right}
+  .rfoot{text-align:center;color:var(--muted);font-size:12.5px;margin-top:12px}
   .rbtns{display:flex;gap:10px;margin-top:14px}.rbtns button{flex:1}
-  .rbtns .ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  .rbtns .ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:60}
+  .sheet.on{display:flex}
+  .sheetbox{background:var(--card);border:1px solid var(--line);border-bottom:none;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:20px 18px 26px}
+  .sheetbox h3{margin:0 0 4px;text-align:center}
+  .sheetbox p{color:var(--muted);text-align:center;margin:0 0 14px;font-size:13.5px}
+  .sheetbox button{width:100%;margin-top:10px}
+  .sheetbox .ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
   @media print{
     body{background:#fff!important}
     #auth,#tabbar,.screen{display:none!important}
@@ -200,13 +207,22 @@
           <p class="rfoot">Thank you for using Tranquil Pay.<br>tranquilpay.app</p>
           <div class="rbtns">
             <button class="ghost" onclick="downloadReceiptImage()">⬇ Image</button>
-            <button class="ghost" onclick="window.print()">⬇ PDF</button>
+            <button class="ghost" onclick="downloadReceiptPdf()">⬇ PDF</button>
           </div>
           <div class="rbtns">
-            <button class="ghost" onclick="shareReceipt()">Share</button>
-            <button onclick="go('home')">Done</button>
+            <button onclick="openShareSheet()">Share receipt</button>
+            <button class="ghost" onclick="go('home')">Done</button>
           </div>
           <div class="msg" id="rMsg"></div>
+        </div>
+      </div>
+      <div class="sheet" id="shareSheet" onclick="if(event.target===this)closeShareSheet()">
+        <div class="sheetbox">
+          <h3>Share receipt as…</h3>
+          <p>Choose the format to send.</p>
+          <button onclick="shareReceiptFile('pdf')">📄 PDF document</button>
+          <button onclick="shareReceiptFile('image')">🖼️ Image (PNG)</button>
+          <button class="ghost" onclick="closeShareSheet()">Cancel</button>
         </div>
       </div>
     </div>
@@ -321,6 +337,7 @@
 </div></nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 let token = localStorage.getItem('tp_token') || '';
 let me = null;
@@ -414,13 +431,69 @@ async function downloadReceiptImage() {
     m.className = 'msg ok'; m.textContent = 'Receipt image downloaded.';
   } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
 }
-async function shareReceipt() {
-  if (!lastReceipt) return;
-  const text = 'Tranquil Pay receipt\nAmount: ' + fmt(lastReceipt.amount) + '\nRecipient: ' + (lastReceipt.recipientName || lastReceipt.accountNumber) + '\nBank: ' + lastReceipt.bank + '\nAccount: ' + lastReceipt.accountNumber + '\nReference: ' + lastReceipt.ref + '\nStatus: Successful';
+async function downloadReceiptPdf() {
+  const m = $('rMsg'); m.className = 'msg'; m.textContent = 'Preparing PDF…';
   try {
-    if (navigator.share) { await navigator.share({ title: 'Tranquil Pay receipt', text }); }
-    else { await navigator.clipboard.writeText(text); $('rMsg').className = 'msg ok'; $('rMsg').textContent = 'Receipt copied — paste it anywhere to share.'; }
-  } catch (e) { /* user cancelled share */ }
+    if (typeof html2canvas === 'undefined' || !window.jspdf) throw new Error('PDF tool still loading — try again in a few seconds.');
+    const canvas = await html2canvas($('receiptCard'), { backgroundColor: '#0d1526', scale: 2 });
+    const img = canvas.toDataURL('image/png');
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a5', orientation: 'portrait' });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const imgW = pageW - 20;
+    const imgH = canvas.height * imgW / canvas.width;
+    pdf.setFillColor(255, 255, 255);
+    pdf.rect(0, 0, pageW, pageH, 'F');
+    pdf.addImage(img, 'PNG', 10, 10, imgW, Math.min(imgH, pageH - 20));
+    pdf.save('tranquil-pay-receipt-' + (lastReceipt ? lastReceipt.ref : 'receipt') + '.pdf');
+    m.className = 'msg ok'; m.textContent = 'PDF downloaded — check your Downloads folder, then share it from there.';
+  } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+}
+async function receiptCanvas() {
+  if (typeof html2canvas === 'undefined') throw new Error('Share tool still loading — try again in a few seconds.');
+  return await html2canvas($('receiptCard'), { backgroundColor: '#0d1526', scale: 2 });
+}
+function receiptPdfDoc(canvas) {
+  const img = canvas.toDataURL('image/png');
+  const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a5', orientation: 'portrait' });
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const imgW = pageW - 20;
+  const imgH = canvas.height * imgW / canvas.width;
+  pdf.setFillColor(255, 255, 255);
+  pdf.rect(0, 0, pageW, pageH, 'F');
+  pdf.addImage(img, 'PNG', 10, 10, imgW, Math.min(imgH, pageH - 20));
+  return pdf;
+}
+function openShareSheet() { $('shareSheet').classList.add('on'); }
+function closeShareSheet() { $('shareSheet').classList.remove('on'); }
+async function shareReceiptFile(kind) {
+  closeShareSheet();
+  const m = $('rMsg'); m.className = 'msg'; m.textContent = 'Preparing ' + (kind === 'pdf' ? 'PDF' : 'image') + '…';
+  try {
+    if (!window.jspdf && kind === 'pdf') throw new Error('PDF tool still loading — try again in a few seconds.');
+    const canvas = await receiptCanvas();
+    const base = 'tranquil-pay-receipt-' + (lastReceipt ? lastReceipt.ref : 'receipt');
+    let file;
+    if (kind === 'pdf') {
+      const blob = receiptPdfDoc(canvas).output('blob');
+      file = new File([blob], base + '.pdf', { type: 'application/pdf' });
+    } else {
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      file = new File([blob], base + '.png', { type: 'image/png' });
+    }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Tranquil Pay receipt' });
+      m.className = 'msg ok'; m.textContent = 'Shared.';
+    } else {
+      const a = document.createElement('a');
+      a.download = file.name;
+      a.href = URL.createObjectURL(file);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      m.className = 'msg ok'; m.textContent = 'This browser can\'t share files directly, so I downloaded it instead — share it from your Downloads.';
+    }
+  } catch (e) { if (e && e.name !== 'AbortError') { m.className = 'msg err'; m.textContent = e.message; } else { m.textContent = ''; } }
 }
 let balHidden = localStorage.getItem('tp_hidebal') === '1';
 function toggleBal() { balHidden = !balHidden; localStorage.setItem('tp_hidebal', balHidden ? '1' : '0'); render(); }
