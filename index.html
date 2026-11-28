@@ -142,8 +142,11 @@
 
     <!-- SEND -->
     <div class="screen" id="scr-send">
-      <h1>Send money</h1><p class="sub">To any Tranquil Pay user, by account number.</p>
+      <h1>Send money</h1><p class="sub">To a Tranquil Pay user, or to any Nigerian bank (demo — real interbank transfers come with the licensed partner).</p>
       <div class="card">
+        <label>Bank</label><select id="sBank">
+          <option>Tranquil Pay</option><option>OPay</option><option>Moniepoint MFB</option><option>Kuda MFB</option><option>PalmPay</option><option>GTBank</option><option>Access Bank</option><option>First Bank</option><option>UBA</option><option>Zenith Bank</option><option>Stanbic IBTC</option><option>Fidelity Bank</option><option>FCMB</option><option>Union Bank</option><option>Sterling Bank</option><option>Wema Bank / ALAT</option><option>Ecobank</option><option>Polaris Bank</option><option>Keystone Bank</option><option>Providus Bank</option>
+        </select>
         <label>Recipient account number</label><input id="sAcct" inputmode="numeric" placeholder="10 digits">
         <label>Amount (₦)</label><input id="sAmt" type="number" min="1" placeholder="e.g. 1500">
         <button onclick="sendMoney()">Send</button><div class="msg" id="sendMsg"></div>
@@ -412,7 +415,23 @@ async function addMoney() {
 }
 async function sendMoney() {
   const m = $('sendMsg'); m.className = 'msg'; m.textContent = 'Sending…';
-  try { const amt = Number($('sAmt').value); const d = await api('/api/transfer', { accountNumber: $('sAcct').value.trim(), amount: amt }); me = d.user; render(); m.className = 'msg ok'; m.textContent = 'Sent ' + fmt(amt) + ' to ' + d.recipientName + '. New balance: ' + fmt(me.balance); loadHistory(); }
+  const bank = $('sBank').value;
+  const acct = $('sAcct').value.trim();
+  const amt = Number($('sAmt').value);
+  try {
+    if (!/^\d{10}$/.test(acct)) throw new Error('Enter a valid 10-digit account number.');
+    if (bank === 'Tranquil Pay') {
+      const d = await api('/api/transfer', { accountNumber: acct, amount: amt });
+      me = d.user; render();
+      m.className = 'msg ok'; m.textContent = 'Sent ' + fmt(amt) + ' to ' + d.recipientName + ' (Tranquil Pay). New balance: ' + fmt(me.balance);
+    } else {
+      const label = 'Transfer to ' + bank + ' ' + acct;
+      const d = await api('/api/spend', { type: 'transfer', label, amount: amt });
+      me = d.user; render();
+      m.className = 'msg ok'; m.textContent = 'Sent ' + fmt(amt) + ' to ' + acct + ' (' + bank + '). New balance: ' + fmt(me.balance) + ' (Demo transfer — real bank transfers start once the partner connection is live.)';
+    }
+    loadHistory();
+  }
   catch (e) { m.className = 'msg err'; m.textContent = e.message; }
 }
 async function spend(body, m) {
