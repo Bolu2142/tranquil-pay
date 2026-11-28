@@ -621,6 +621,7 @@ const server = http.createServer(async (req, res) => {
       customerEmail: user.email,
       customerName: user.name,
       restrictPaymentSource: false,
+      getAllAvailableBanks: true,
     };
     // Monnify may require a BVN or NIN for the customer (CBN rule for
     // virtual accounts). Pass through only what the user actually gave us.
