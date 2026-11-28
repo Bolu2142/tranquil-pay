@@ -188,16 +188,16 @@
       <div class="card rcard" id="receiptCard">
         <div class="rhead">
           <div class="tile"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M6 4h12M12 4v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3 17c2.5 2 5 2 7.5 0s5-2 7.5 0 3 1.6 4 .8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div>
-          <h2>Tranquil Pay</h2><p>Transaction Receipt</p>
+          <h2>Tranquil Pay</h2><p id="rHeadSub">Transaction Receipt</p>
         </div>
         <div class="rbody">
           <div class="rcheck">✓</div>
           <div class="ramt" id="rAmt">₦0</div>
           <span class="rpill">✓ SUCCESSFUL</span>
           <hr class="rdash">
-          <div class="rrow"><span>Recipient</span><span id="rName">—</span></div>
-          <div class="rrow"><span>Bank</span><span id="rBank">—</span></div>
-          <div class="rrow"><span>Account number</span><span id="rAcct">—</span></div>
+          <div class="rrow"><span id="rNameL">Recipient</span><span id="rName">—</span></div>
+          <div class="rrow"><span id="rBankL">Bank</span><span id="rBank">—</span></div>
+          <div class="rrow"><span id="rAcctL">Account number</span><span id="rAcct">—</span></div>
           <hr class="rdash">
           <div class="rrow"><span>Sender</span><span id="rSender">—</span></div>
           <div class="rrow"><span>Date</span><span id="rDate">—</span></div>
@@ -229,8 +229,29 @@
 
     <!-- ADD -->
     <div class="screen" id="scr-add">
-      <h1>Add money</h1><p class="sub">Demo top-up — free, instant, not real money.</p>
+      <h1>Add money</h1><p class="sub">Fund your wallet by bank transfer, or use the demo top-up below.</p>
       <div class="card">
+        <h3 style="margin:0 0 6px">Fund with bank transfer</h3>
+        <div id="fundSoon">
+          <p class="sub" style="margin:0">Bank-transfer funding is coming soon — real funding accounts switch on with our payment partner.</p>
+        </div>
+        <div id="fundHave" style="display:none">
+          <p class="sub" style="margin:0 0 4px">Send money to this account from any bank app — your wallet is credited automatically.</p>
+          <label>Bank</label><p style="font-size:16px;font-weight:700;margin:2px 0 8px" id="fBank">—</p>
+          <label>Account number</label>
+          <div style="display:flex;align-items:center;gap:8px"><p style="font-size:22px;font-weight:800;margin:2px 0" id="fAcctNum">—</p><span onclick="copyFunding()" style="cursor:pointer;opacity:.85" title="Copy account number">⧉</span></div>
+          <label>Account name</label><p style="font-size:16px;font-weight:700;margin:2px 0" id="fAcctName">—</p>
+        </div>
+        <div id="fundGet" style="display:none">
+          <p class="sub" style="margin:0 0 4px">Get your own funding account number. Transfers to it credit your wallet automatically.</p>
+          <label>BVN or NIN (one is required by the CBN for funding accounts — it is sent only to our payment partner, Monnify)</label>
+          <input id="fBvn" inputmode="numeric" placeholder="BVN (11 digits)">
+          <input id="fNin" inputmode="numeric" placeholder="NIN (11 digits) — if no BVN">
+          <button onclick="getFunding()">Get my funding account</button><div class="msg" id="fundMsg"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 6px">Demo top-up</h3><p class="sub">Free, instant, not real money.</p>
         <label>Amount (₦)</label><input id="aAmt" type="number" min="1" placeholder="e.g. 5000">
         <button onclick="addMoney()">Add demo money</button><div class="msg" id="addMsg"></div>
       </div>
@@ -341,6 +362,7 @@
 <script>
 let token = localStorage.getItem('tp_token') || '';
 let me = null;
+let fundingEnabled = false;
 const $ = id => document.getElementById(id);
 const fmt = n => '₦' + Number(n).toLocaleString('en-NG');
 
@@ -383,7 +405,7 @@ async function forgotReset() {
   catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
 }
 function showAuth() { $('auth').style.display = 'block'; $('app').style.display = 'none'; $('tabbar').style.display = 'none'; }
-function showApp() { $('auth').style.display = 'none'; $('app').style.display = 'block'; $('tabbar').style.display = 'block'; render(); loadHistory(); }
+function showApp() { $('auth').style.display = 'none'; $('app').style.display = 'block'; $('tabbar').style.display = 'block'; render(); loadHistory(); refreshMe(); }
 function render() {
   if (!me) return;
   $('hiName').textContent = 'Hello, ' + me.name.split(' ')[0];
@@ -394,6 +416,34 @@ function render() {
   $('acct').textContent = me.accountNumber; $('acct2').textContent = me.accountNumber;
   $('cardName').textContent = me.name.toUpperCase();
   $('cardNum').textContent = '5399 •••• •••• ' + me.accountNumber.slice(-4);
+  renderFunding();
+}
+function renderFunding() {
+  if (!me || !$('fundSoon')) return;
+  const f = me.funding || null;
+  $('fundSoon').style.display = !fundingEnabled ? 'block' : 'none';
+  $('fundHave').style.display = fundingEnabled && f ? 'block' : 'none';
+  $('fundGet').style.display = fundingEnabled && !f ? 'block' : 'none';
+  if (f) {
+    $('fBank').textContent = f.bank || '—';
+    $('fAcctNum').textContent = f.accountNumber || '—';
+    $('fAcctName').textContent = f.accountName || '—';
+  }
+}
+function copyFunding() { if (me && me.funding && navigator.clipboard) navigator.clipboard.writeText(me.funding.accountNumber); if (me && me.funding) alert('Account number copied: ' + me.funding.accountNumber); }
+async function getFunding() {
+  const m = $('fundMsg'); m.className = 'msg'; m.textContent = 'Creating your funding account…';
+  try {
+    const body = {};
+    const bvn = $('fBvn').value.trim(); const nin = $('fNin').value.trim();
+    if (bvn) body.bvn = bvn;
+    if (nin) body.nin = nin;
+    const d = await api('/api/funding-account', body);
+    me.funding = d.funding; fundingEnabled = true;
+    renderFunding();
+    m.className = 'msg ok'; m.textContent = 'Your funding account is ready — see it above.';
+  }
+  catch (e) { m.className = 'msg err'; m.textContent = e.message; }
 }
 function go(s) {
   document.querySelectorAll('.screen').forEach(e => e.classList.remove('on'));
@@ -406,6 +456,9 @@ function goData() { go('airtime'); $('tType').value = 'Data'; }
 let lastReceipt = null;
 function showReceipt(r) {
   lastReceipt = r;
+  $('rHeadSub').textContent = r.heading || 'Transaction Receipt';
+  const L = r.labels || ['Recipient', 'Bank', 'Account number'];
+  $('rNameL').textContent = L[0]; $('rBankL').textContent = L[1]; $('rAcctL').textContent = L[2];
   $('rAmt').textContent = fmt(r.amount);
   $('rName').textContent = r.recipientName || r.accountNumber;
   $('rBank').textContent = r.bank;
@@ -415,7 +468,7 @@ function showReceipt(r) {
   $('rRef').textContent = r.ref;
   $('rNoteRow').style.display = r.note ? 'flex' : 'none';
   if (r.note) $('rNote').textContent = r.note;
-  $('rDemo').textContent = r.demo ? 'Demo transfer — no real money moved. Real bank transfers start once the partner connection is live.' : '';
+  $('rDemo').textContent = r.demoText || (r.demo ? 'Demo transfer — no real money moved. Real bank transfers start once the partner connection is live.' : '');
   $('rMsg').textContent = '';
   go('receipt');
 }
@@ -506,10 +559,11 @@ async function buyGift() {
   try {
     const d = await api('/api/spend', { type: 'giftcard', label: 'Gift card: ' + brand, amount: amt });
     me = d.user; render();
-    $('giftCode').textContent = demoCode('TP');
+    const code = demoCode('TP');
+    $('giftCode').textContent = code;
     $('giftResult').style.display = 'block';
-    m.className = 'msg ok'; m.textContent = 'Gift card bought! ' + brand + ' ' + fmt(amt) + ' — new balance: ' + fmt(me.balance);
     loadHistory();
+    showReceipt({ heading: 'Gift Card Receipt', amount: amt, labels: ['Gift card', 'Card code', 'Paid from'], recipientName: brand, bank: code, accountNumber: 'Wallet ' + me.accountNumber, ref: demoCode('TPTXN'), demoText: 'Demo gift card — the code is not redeemable yet. Real cards come from a gift-card partner.' });
   } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
 }
 const AIRLINES = [['Air Peace', 1], ['Arik Air', 1.08], ['Ibom Air', 0.95], ['United Nigeria', 1.02], ['Max Air', 0.9]];
@@ -537,8 +591,9 @@ async function bookFlight(airline, price) {
   try {
     const d = await api('/api/spend', { type: 'flight', label, amount: price });
     me = d.user; render();
-    m.className = 'msg ok'; m.textContent = 'Booked! ' + airline + ' — booking reference ' + demoCode('TPF') + '. New balance: ' + fmt(me.balance) + '. (Demo booking — real tickets come via a flight partner.)';
+    const bref = demoCode('TPF');
     loadHistory();
+    showReceipt({ heading: 'Flight Booking Receipt', amount: price, labels: ['Airline', 'Route', 'Booking reference'], recipientName: airline, bank: $('fFrom').value + ' → ' + $('fTo').value + ' · ' + $('fDate').value, accountNumber: bref, ref: demoCode('TPTXN'), demoText: 'Demo booking — no real ticket issued yet. Real tickets come via a flight partner.' });
   } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
 }
 function copyAcct() { if (navigator.clipboard) navigator.clipboard.writeText(me.accountNumber); alert('Account number copied: ' + me.accountNumber); }
@@ -575,7 +630,7 @@ async function login() {
   catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
 }
 function logout() { token = ''; me = null; localStorage.removeItem('tp_token'); showAuth(); }
-async function refreshMe() { try { const d = await api('/api/me'); me = d.user; render(); } catch (e) { logout(); } }
+async function refreshMe() { try { const d = await api('/api/me'); me = d.user; fundingEnabled = !!d.fundingEnabled; render(); } catch (e) { logout(); } }
 async function addMoney() {
   const m = $('addMsg'); m.className = 'msg'; m.textContent = 'Adding…';
   try { const d = await api('/api/add-money', { amount: Number($('aAmt').value) }); me = d.user; render(); m.className = 'msg ok'; m.textContent = 'Added! New balance: ' + fmt(me.balance); loadHistory(); }
@@ -603,18 +658,27 @@ async function sendMoney() {
   }
   catch (e) { m.className = 'msg err'; m.textContent = e.message; }
 }
-async function spend(body, m) {
+async function spend(body, m, receipt) {
   m.className = 'msg'; m.textContent = 'Processing…';
-  try { const d = await api('/api/spend', body); me = d.user; render(); m.className = 'msg ok'; m.textContent = 'Done! ' + body.label + ' — new balance: ' + fmt(me.balance); loadHistory(); }
+  try {
+    const d = await api('/api/spend', body); me = d.user; render();
+    loadHistory();
+    if (receipt) { showReceipt(receipt); }
+    else { m.className = 'msg ok'; m.textContent = 'Done! ' + body.label + ' — new balance: ' + fmt(me.balance); }
+  }
   catch (e) { m.className = 'msg err'; m.textContent = e.message; }
 }
 function buyAirtime() {
-  const label = $('tType').value + ' (' + $('tNet').value + ') for ' + $('tPhone').value.trim();
-  spend({ type: $('tType').value.toLowerCase(), label, amount: Number($('tAmt').value) }, $('airMsg'));
+  const type = $('tType').value, net = $('tNet').value, phone = $('tPhone').value.trim(), amt = Number($('tAmt').value);
+  const label = type + ' (' + net + ') for ' + phone;
+  const receipt = { heading: type + ' Receipt', amount: amt, labels: ['Service', 'Phone number', 'Paid from'], recipientName: type + ' — ' + net, bank: phone, accountNumber: 'Wallet ' + (me ? me.accountNumber : ''), ref: demoCode('TPTXN'), demoText: 'Demo purchase — no real ' + type.toLowerCase() + ' delivered yet. Real delivery starts once the partner connection is live.' };
+  spend({ type: type.toLowerCase(), label, amount: amt }, $('airMsg'), receipt);
 }
 function payBill() {
-  const label = $('bType').value + ' — ' + $('bRef').value.trim();
-  spend({ type: 'bill', label, amount: Number($('bAmt').value) }, $('billMsg'));
+  const bt = $('bType').value, ref = $('bRef').value.trim(), amt = Number($('bAmt').value);
+  const label = bt + ' — ' + ref;
+  const receipt = { heading: 'Bill Payment Receipt', amount: amt, labels: ['Bill', 'Customer / meter no.', 'Paid from'], recipientName: bt, bank: ref, accountNumber: 'Wallet ' + (me ? me.accountNumber : ''), ref: demoCode('TPTXN'), demoText: 'Demo payment — no real bill settled yet. Real payments start once the partner connection is live.' };
+  spend({ type: 'bill', label, amount: amt }, $('billMsg'), receipt);
 }
 function txHtml(t) {
   const inTx = t.type === 'credit';

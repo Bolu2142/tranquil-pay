@@ -15,7 +15,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 // ---------- File storage (fallback, no DATABASE_URL) ----------
 function loadData() {
   try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-  catch { return { users: [], transactions: [] }; }
+  catch { return { users: [], transactions: [], fundingEvents: [] }; }
 }
 function saveData(d) { fs.writeFileSync(DATA_FILE, JSON.stringify(d, null, 2)); }
 
@@ -49,6 +49,38 @@ function createFileStore() {
       u.passwordHash = passwordHash;
       saveData(db);
       return u;
+    },
+    async userByFundingAccount(accountNumber) {
+      if (!accountNumber) return null;
+      return loadData().users.find((u) => u.fundingAccountNumber === accountNumber) || null;
+    },
+    async setFundingAccount(userId, funding) {
+      const db = loadData();
+      const u = db.users.find((x) => x.id === userId);
+      if (!u) return null;
+      u.fundingBank = funding.bank;
+      u.fundingAccountNumber = funding.accountNumber;
+      u.fundingAccountName = funding.accountName;
+      saveData(db);
+      return u;
+    },
+    // Idempotent wallet funding (Monnify webhook): a transaction reference
+    // is credited at most once, however many times the webhook is retried.
+    async creditFunding(userId, amount, senderName, uniqueRef) {
+      const db = loadData();
+      if (!db.fundingEvents) db.fundingEvents = [];
+      if (db.fundingEvents.some((e) => e.ref === uniqueRef)) return { duplicate: true };
+      const u = db.users.find((x) => x.id === userId);
+      if (!u) return null;
+      u.balance += amount;
+      db.transactions.push({
+        id: crypto.randomUUID(), type: 'credit', from: 'Monnify funding', fromName: senderName || 'Bank transfer',
+        to: u.accountNumber, toName: u.name, amount, note: 'Wallet funding via bank transfer',
+        at: new Date().toISOString(), userId: u.id,
+      });
+      db.fundingEvents.push({ ref: uniqueRef, userId, amount, at: new Date().toISOString() });
+      saveData(db);
+      return { duplicate: false, user: u };
     },
     // Returns the updated user, or null if the user no longer exists.
     async credit(userId, amount, tx) {
@@ -115,6 +147,9 @@ function createPgStore(connectionString) {
     salt: r.salt,
     passwordHash: r.password_hash,
     accountNumber: r.account_number,
+    fundingBank: r.funding_bank || null,
+    fundingAccountNumber: r.funding_account_number || null,
+    fundingAccountName: r.funding_account_name || null,
     balance: Number(r.balance),
     createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
   });
@@ -164,6 +199,16 @@ function createPgStore(connectionString) {
           at timestamptz NOT NULL DEFAULT now()
         )`);
       await pool.query('CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id, id DESC)');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS funding_bank text');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS funding_account_number text');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS funding_account_name text');
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS funding_events (
+          transaction_reference text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id),
+          amount numeric NOT NULL,
+          at timestamptz NOT NULL DEFAULT now()
+        )`);
     },
     async userByPhone(phone) {
       const r = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
@@ -184,11 +229,46 @@ function createPgStore(connectionString) {
     },
     async insertUser(user) {
       const r = await pool.query(
-        `INSERT INTO users (id, name, phone, email, password_hash, salt, account_number, balance, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-        [user.id, user.name, user.phone, user.email, user.passwordHash, user.salt, user.accountNumber, user.balance || 0, user.createdAt]
+        `INSERT INTO users (id, name, phone, email, password_hash, salt, account_number, balance, created_at, funding_bank, funding_account_number, funding_account_name)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        [user.id, user.name, user.phone, user.email, user.passwordHash, user.salt, user.accountNumber, user.balance || 0, user.createdAt,
+         user.fundingBank || null, user.fundingAccountNumber || null, user.fundingAccountName || null]
       );
       return mapUser(r.rows[0]);
+    },
+    async userByFundingAccount(accountNumber) {
+      if (!accountNumber) return null;
+      const r = await pool.query('SELECT * FROM users WHERE funding_account_number = $1', [accountNumber]);
+      return mapUser(r.rows[0]);
+    },
+    async setFundingAccount(userId, funding) {
+      const r = await pool.query(
+        'UPDATE users SET funding_bank = $2, funding_account_number = $3, funding_account_name = $4 WHERE id = $1 RETURNING *',
+        [userId, funding.bank, funding.accountNumber, funding.accountName]);
+      return mapUser(r.rows[0]);
+    },
+    // Idempotent wallet funding (Monnify webhook): the funding_events row is
+    // inserted in the same transaction as the balance update, so a retried
+    // webhook can never credit twice.
+    async creditFunding(userId, amount, senderName, uniqueRef) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const ev = await client.query(
+          'INSERT INTO funding_events (transaction_reference, user_id, amount) VALUES ($1,$2,$3) ON CONFLICT (transaction_reference) DO NOTHING RETURNING transaction_reference',
+          [uniqueRef, userId, amount]);
+        if (!ev.rows[0]) { await client.query('ROLLBACK'); return { duplicate: true }; }
+        const r = await client.query('UPDATE users SET balance = balance + $2 WHERE id = $1 RETURNING *', [userId, amount]);
+        if (!r.rows[0]) { await client.query('ROLLBACK'); return null; }
+        await insertTx(client, {
+          userId, type: 'credit', from: 'Monnify funding', fromName: senderName || 'Bank transfer',
+          to: r.rows[0].account_number, toName: r.rows[0].name, amount,
+          note: 'Wallet funding via bank transfer', at: new Date().toISOString(),
+        });
+        await client.query('COMMIT');
+        return { duplicate: false, user: mapUser(r.rows[0]) };
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
+      finally { client.release(); }
     },
     async updatePassword(userId, salt, passwordHash) {
       const r = await pool.query(
@@ -297,6 +377,52 @@ async function sendPasswordResetEmail(to, code) {
 }
 function hashCode(code, salt) { return crypto.scryptSync(String(code), salt, 32).toString('hex'); }
 
+// ---------- Monnify (bank-transfer funding, sandbox first) ----------
+// Set MONNIFY_API_KEY, MONNIFY_SECRET_KEY and MONNIFY_CONTRACT_CODE in the
+// environment (Render dashboard) to switch funding accounts on. Without
+// them the integration is disabled and everything else works as before.
+// MONNIFY_BASE_URL defaults to the sandbox; use https://api.monnify.com live.
+const MONNIFY_API_KEY = process.env.MONNIFY_API_KEY || '';
+const MONNIFY_SECRET_KEY = process.env.MONNIFY_SECRET_KEY || '';
+const MONNIFY_CONTRACT_CODE = process.env.MONNIFY_CONTRACT_CODE || '';
+const MONNIFY_BASE_URL = (process.env.MONNIFY_BASE_URL || 'https://sandbox.monnify.com').replace(/\/+$/, '');
+const monnifyEnabled = Boolean(MONNIFY_API_KEY && MONNIFY_SECRET_KEY && MONNIFY_CONTRACT_CODE);
+let monnifyTokenCache = { token: '', expiresAt: 0 };
+
+async function getMonnifyToken() {
+  if (monnifyTokenCache.token && Date.now() < monnifyTokenCache.expiresAt) return monnifyTokenCache.token;
+  const basic = Buffer.from(`${MONNIFY_API_KEY}:${MONNIFY_SECRET_KEY}`).toString('base64');
+  const r = await fetch(`${MONNIFY_BASE_URL}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${basic}` },
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.requestSuccessful || !d.responseBody || !d.responseBody.accessToken)
+    throw new Error(d.responseMessage || 'Monnify login failed.');
+  const ttlSec = Number(d.responseBody.expiresIn) || 3600;
+  monnifyTokenCache = { token: d.responseBody.accessToken, expiresAt: Date.now() + Math.max(60, ttlSec - 60) * 1000 };
+  return monnifyTokenCache.token;
+}
+
+async function monnifyPost(pathname, body) {
+  const token = await getMonnifyToken();
+  const r = await fetch(`${MONNIFY_BASE_URL}${pathname}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const d = await r.json().catch(() => ({}));
+  return { status: r.status, body: d };
+}
+
+function monnifySignatureValid(rawBody, signatureHeader) {
+  if (!signatureHeader || !MONNIFY_SECRET_KEY) return false;
+  const expected = crypto.createHmac('sha512', MONNIFY_SECRET_KEY).update(rawBody).digest('hex');
+  const a = Buffer.from(expected);
+  const b = Buffer.from(String(signatureHeader));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 function send(res, code, obj, type = 'application/json') {
   const body = type === 'application/json' ? JSON.stringify(obj) : obj;
   res.writeHead(code, { 'Content-Type': type });
@@ -309,12 +435,26 @@ function readBody(req) {
     req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
   });
 }
+// Raw body string, needed to verify the Monnify webhook signature (the HMAC
+// is computed over the exact bytes Monnify sent, not the re-serialised JSON).
+function readRawBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('end', () => resolve(data));
+  });
+}
 async function authUser(req) {
   const token = (req.headers.authorization || '').replace('Bearer ', '');
   return store.userById(sessions.get(token));
 }
 function publicUser(u) {
-  return { id: u.id, name: u.name, phone: u.phone, email: u.email || '', accountNumber: u.accountNumber, balance: u.balance };
+  return {
+    id: u.id, name: u.name, phone: u.phone, email: u.email || '', accountNumber: u.accountNumber, balance: u.balance,
+    funding: u.fundingAccountNumber
+      ? { bank: u.fundingBank || '', accountNumber: u.fundingAccountNumber, accountName: u.fundingAccountName || '' }
+      : null,
+  };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -464,7 +604,83 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/me' && req.method === 'GET') {
     const user = await authUser(req);
     if (!user) return send(res, 401, { error: 'Not logged in.' });
-    return send(res, 200, { user: publicUser(user) });
+    return send(res, 200, { user: publicUser(user), fundingEnabled: monnifyEnabled });
+  }
+
+  if (url.pathname === '/api/funding-account' && req.method === 'POST') {
+    const user = await authUser(req);
+    if (!user) return send(res, 401, { error: 'Not logged in.' });
+    if (!monnifyEnabled) return send(res, 503, { error: 'Funding accounts are not switched on yet.' });
+    if (user.fundingAccountNumber) return send(res, 200, { funding: publicUser(user).funding });
+    const b = await readBody(req);
+    const body = {
+      accountReference: 'tp_' + user.id,
+      accountName: user.name,
+      currencyCode: 'NGN',
+      contractCode: MONNIFY_CONTRACT_CODE,
+      customerEmail: user.email,
+      customerName: user.name,
+      restrictPaymentSource: false,
+    };
+    // Monnify may require a BVN or NIN for the customer (CBN rule for
+    // virtual accounts). Pass through only what the user actually gave us.
+    if (b && b.bvn) body.bvn = String(b.bvn).trim();
+    if (b && b.nin) body.nin = String(b.nin).trim();
+    let result;
+    try {
+      result = await monnifyPost('/api/v2/bank-transfer/reserved-accounts', body);
+    } catch (e) {
+      console.error('Monnify reserved account error:', e.message);
+      return send(res, 502, { error: 'Could not create your funding account. Try again.' });
+    }
+    const rb = result.body && result.body.responseBody;
+    if (!result.body || !result.body.requestSuccessful || !rb)
+      return send(res, 502, { error: (result.body && result.body.responseMessage) || 'Could not create your funding account. Try again.' });
+    const accounts = Array.isArray(rb.accounts) ? rb.accounts : (rb.accountNumber ? [rb] : []);
+    const acct = accounts[0];
+    if (!acct || !acct.accountNumber)
+      return send(res, 502, { error: 'Could not create your funding account. Try again.' });
+    const funding = {
+      bank: acct.bankName || '',
+      accountNumber: String(acct.accountNumber),
+      accountName: acct.accountName || rb.accountName || user.name,
+    };
+    const updated = await store.setFundingAccount(user.id, funding);
+    if (!updated) return send(res, 404, { error: 'Account no longer exists.' });
+    return send(res, 200, { funding });
+  }
+
+  if (url.pathname === '/api/monnify/webhook' && req.method === 'POST') {
+    const raw = await readRawBody(req);
+    if (!monnifySignatureValid(raw, req.headers['monnify-signature']))
+      return send(res, 401, { error: 'Invalid signature.' });
+    let payload;
+    try { payload = JSON.parse(raw || '{}'); } catch { return send(res, 200, { ok: false }); }
+    if (payload.eventType !== 'SUCCESSFUL_TRANSACTION') return send(res, 200, { ok: true });
+    const ev = payload.eventData || {};
+    const amount = Number(ev.amountPaid);
+    const uniqueRef = String(ev.transactionReference || '');
+    if (!uniqueRef || !amount || amount <= 0) return send(res, 200, { ok: false });
+    // Resolve the wallet: the reserved-account reference is 'tp_<userId>';
+    // fall back to looking the user up by the account that was paid into.
+    let user = null;
+    const ref = ev.product && ev.product.reference ? String(ev.product.reference) : '';
+    if (ref.startsWith('tp_')) user = await store.userById(ref.slice(3));
+    if (!user) {
+      const dest = ev.destinationAccountNumber
+        || (ev.destinationAccountInformation && ev.destinationAccountInformation.accountNumber)
+        || (ev.accountDetails && ev.accountDetails.accountNumber)
+        || '';
+      if (dest) user = await store.userByFundingAccount(String(dest));
+    }
+    if (!user) return send(res, 200, { ok: false }); // acknowledge, credit nothing
+    const sources = Array.isArray(ev.paymentSourceInformation) ? ev.paymentSourceInformation : [];
+    const senderName = (sources[0] && sources[0].accountName)
+      || (ev.customerDTO && (ev.customerDTO.name || ev.customerDTO.email))
+      || (ev.customer && (ev.customer.name || ev.customer.email))
+      || null;
+    await store.creditFunding(user.id, amount, senderName, uniqueRef);
+    return send(res, 200, { ok: true });
   }
 
   if (url.pathname === '/api/add-money' && req.method === 'POST') {
@@ -535,4 +751,7 @@ const server = http.createServer(async (req, res) => {
 store.init()
   .then(() => console.log(process.env.DATABASE_URL ? 'Storage: Postgres (DATABASE_URL set)' : 'Storage: data.json file (no DATABASE_URL)'))
   .catch((err) => console.error('Storage init failed (continuing):', err.message))
-  .finally(() => server.listen(PORT, () => console.log(`Tranquil Pay demo running on http://localhost:${PORT}`)));
+  .finally(() => server.listen(PORT, () => {
+    console.log(`Tranquil Pay demo running on http://localhost:${PORT}`);
+    console.log(monnifyEnabled ? `Monnify funding: ON (${MONNIFY_BASE_URL})` : 'Monnify funding: OFF (MONNIFY_* env vars not set)');
+  }));
