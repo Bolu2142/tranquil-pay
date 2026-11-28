@@ -64,7 +64,22 @@
       <label>Phone number</label><input id="lPhone" inputmode="numeric">
       <label>Password</label><input id="lPass" type="password">
       <button onclick="login()">Log in</button>
-      <p class="sub" style="margin-top:12px">New here? <a href="#" onclick="toggleAuth(true);return false">Create an account</a></p>
+      <p class="sub" style="margin-top:12px"><a href="#" onclick="showForgot();return false">Forgot your password?</a></p>
+      <p class="sub" style="margin-top:8px">New here? <a href="#" onclick="toggleAuth(true);return false">Create an account</a></p>
+    </div>
+    <div class="card" id="forgotBox" style="display:none">
+      <h3 style="margin:0 0 4px">Reset your password</h3><p class="sub">Enter the email (Gmail) you used when you signed up. We'll send you a 6-digit reset code.</p>
+      <label>Email address</label><input id="fEmail" type="email" placeholder="e.g. you@gmail.com">
+      <button onclick="forgotSend()">Send reset code</button>
+      <div id="forgotStep2" style="display:none">
+        <div class="msg err" id="fDevCodeBox" style="display:none"></div>
+        <p class="sub" style="margin-top:12px">We sent a code to <b id="fSentEmail"></b>. It expires in 10 minutes.</p>
+        <label>Reset code</label><input id="fCode" inputmode="numeric" maxlength="6" placeholder="6 digits" style="letter-spacing:6px;font-size:20px;text-align:center">
+        <label>New password</label><input id="fNewPass" type="password" placeholder="Choose a new password">
+        <button onclick="forgotReset()">Reset password</button>
+        <p class="sub" style="margin-top:12px">Didn't get it? <a href="#" onclick="forgotResend();return false">Resend code</a></p>
+      </div>
+      <p class="sub" style="margin-top:12px"><a href="#" onclick="backToLogin();return false">Back to log in</a></p>
     </div>
     <div class="msg" id="authMsg"></div>
   </div>
@@ -221,7 +236,38 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || 'Something went wrong');
   return d;
 }
-function toggleAuth(reg) { $('regBox').style.display = reg ? 'block' : 'none'; $('loginBox').style.display = reg ? 'none' : 'block'; $('authMsg').textContent = ''; }
+function toggleAuth(reg) { $('regBox').style.display = reg ? 'block' : 'none'; $('loginBox').style.display = reg ? 'none' : 'block'; $('forgotBox').style.display = 'none'; $('verifyBox').style.display = 'none'; $('authMsg').textContent = ''; }
+function showForgot() { $('regBox').style.display = 'none'; $('loginBox').style.display = 'none'; $('verifyBox').style.display = 'none'; $('forgotBox').style.display = 'block'; $('forgotStep2').style.display = 'none'; $('authMsg').textContent = ''; }
+function backToLogin() { $('forgotBox').style.display = 'none'; $('verifyBox').style.display = 'none'; $('regBox').style.display = 'none'; $('loginBox').style.display = 'block'; $('authMsg').textContent = ''; }
+let resetEmail = '';
+async function forgotSend() {
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Sending your reset code…';
+  try {
+    const d = await api('/api/password/forgot', { email: $('fEmail').value.trim() });
+    resetEmail = d.email;
+    $('fSentEmail').textContent = d.email;
+    $('forgotStep2').style.display = 'block';
+    $('authMsg').className = 'msg ok'; $('authMsg').textContent = 'Reset code sent. Check your email inbox (and Spam).';
+    if (d.devCode) { $('fDevCodeBox').style.display = 'block'; $('fDevCodeBox').textContent = 'Demo mode (email provider not connected yet) — your code is: ' + d.devCode; }
+    else $('fDevCodeBox').style.display = 'none';
+  }
+  catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
+}
+async function forgotResend() {
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Sending a new code…';
+  try { const d = await api('/api/password/resend', { email: resetEmail }); $('authMsg').className = 'msg ok'; $('authMsg').textContent = 'New reset code sent to ' + d.email; if (d.devCode) { $('fDevCodeBox').style.display = 'block'; $('fDevCodeBox').textContent = 'Demo mode (email provider not connected yet) — your code is: ' + d.devCode; } }
+  catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
+}
+async function forgotReset() {
+  $('authMsg').className = 'msg'; $('authMsg').textContent = 'Resetting…';
+  try {
+    const d = await api('/api/password/reset', { email: resetEmail, code: $('fCode').value.trim(), newPassword: $('fNewPass').value });
+    backToLogin();
+    $('authMsg').className = 'msg ok'; $('authMsg').textContent = d.message || 'Password reset. Log in with your new password.';
+    $('lPass').value = '';
+  }
+  catch (e) { $('authMsg').className = 'msg err'; $('authMsg').textContent = e.message; }
+}
 function showAuth() { $('auth').style.display = 'block'; $('app').style.display = 'none'; $('tabbar').style.display = 'none'; }
 function showApp() { $('auth').style.display = 'none'; $('app').style.display = 'block'; $('tabbar').style.display = 'block'; render(); loadHistory(); }
 function render() {
