@@ -98,7 +98,14 @@ function createPgStore(connectionString) {
   const pool = new Pool({
     connectionString,
     ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+    max: 5,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 20000,
+    keepAlive: true,
+    statement_timeout: 20000,
+    query_timeout: 25000,
   });
+  pool.on('error', (err) => { console.error('PG pool error (ignored):', err.message); });
 
   const mapUser = (r) => r && ({
     id: r.id,
