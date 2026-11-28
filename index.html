@@ -36,6 +36,22 @@
   .amt button{background:#0A1120;border:1px solid var(--line);color:var(--text);margin-top:8px;padding:10px 0;font-size:14px}
   .amt button.sel{border-color:var(--blue2);background:var(--blue)}
   a{color:#7FB0FF}
+  .topbar{display:flex;align-items:center;gap:12px}
+  .avatar{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--blue2),var(--blue));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;color:#fff;flex:none}
+  .topbar .sp{flex:1}
+  .icobtn{width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+  .lvl{font-size:12px;color:var(--muted);letter-spacing:.4px;text-transform:uppercase}
+  .pillrow{display:flex;gap:10px;margin-top:16px}
+  .pill{flex:0 0 auto;width:auto;margin:0;padding:10px 18px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);font-size:14px}
+  .sect{display:flex;justify-content:space-between;align-items:center;margin:24px 2px 4px}
+  .sect h3{margin:0;font-size:16px}
+  .svc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .svc .qa{padding:16px 4px;border-radius:16px}
+  .rewards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .reward{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .reward .ric{font-size:22px}
+  .reward .rlab{color:var(--muted);font-size:13.5px;margin-top:8px}
+  .reward .ramt{font-size:19px;font-weight:800;margin-top:5px}
 </style>
 </head>
 <body>
@@ -88,21 +104,40 @@
   <div id="app" style="display:none">
     <!-- HOME -->
     <div class="screen on" id="scr-home">
-      <div class="logo"><div class="tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 4h12M12 4v9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M3 17c2.5 2 5 2 7.5 0s5-2 7.5 0 3 1.6 4 .8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><div><h1 id="hiName">Hello</h1><p class="sub">Bank: Tranquil Pay</p></div></div>
-      <div class="balcard"><div style="display:flex;justify-content:space-between;align-items:center"><div class="sub" style="color:#B9C8E8">Available balance</div><button class="small ghost" style="border:0;font-size:17px;padding:2px 6px" onclick="toggleBal()" id="eyeBtn">👁️</button></div><div class="bal" id="bal">₦0</div><div class="sub" style="color:#C9D6F2">Account number: <b id="acct"></b></div></div>
-      <div class="grid">
-        <div class="qa" onclick="go('send')"><span class="ic">💸</span>Send</div>
-        <div class="qa" onclick="go('add')"><span class="ic">➕</span>Add money</div>
-        <div class="qa" onclick="go('airtime')"><span class="ic">📱</span>Airtime</div>
-        <div class="qa" onclick="go('bills')"><span class="ic">🧾</span>Bills</div>
-        <div class="qa" onclick="go('card')"><span class="ic">💳</span>My card</div>
-        <div class="qa" onclick="go('gift')"><span class="ic">🎁</span>Gift cards</div>
-        <div class="qa" onclick="go('flights')"><span class="ic">✈️</span>Flights</div>
-        <div class="qa" onclick="go('history')"><span class="ic">🕘</span>History</div>
-        <div class="qa" onclick="copyAcct()"><span class="ic">📋</span>Copy acct</div>
-        <div class="qa" onclick="logout()"><span class="ic">🚪</span>Log out</div>
+      <div class="topbar">
+        <div class="avatar" id="avatarInit">T</div>
+        <div class="sp"><div class="lvl">Tranquil Pay</div><h1 id="hiName" style="font-size:18px">Hello</h1></div>
+        <div class="icobtn" onclick="go('add')" title="Add money">🎧</div>
+        <div class="icobtn" onclick="go('history')" title="Notifications">🔔</div>
       </div>
-      <div class="card"><h3 style="margin:0 0 6px">Recent activity</h3><div id="recent"><p class="sub">No transactions yet.</p></div></div>
+      <div class="balcard">
+        <div style="display:flex;align-items:center;gap:8px;font-size:15.5px"><b id="acct"></b><span style="opacity:.55">|</span><span id="acctName">—</span><span onclick="copyAcct()" style="cursor:pointer;opacity:.85" title="Copy account number">⧉</span></div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:14px"><div class="bal" id="bal" style="margin:0">₦0</div><button class="ghost" style="border:0;font-size:17px;padding:2px 6px;width:auto;margin:0" onclick="toggleBal()" id="eyeBtn">👁️</button></div>
+        <div class="sub" style="color:#B9C8E8;margin-top:2px">Last updated just now</div>
+        <div class="pillrow">
+          <button class="pill" onclick="go('add')">＋ Add Money</button>
+          <button class="pill" onclick="go('history')">↺ History</button>
+          <button class="pill" onclick="logout()">Log out</button>
+        </div>
+      </div>
+      <div class="sect"><h3>Services</h3><span class="sub">All demo</span></div>
+      <div class="svc">
+        <div class="qa" onclick="go('send')"><span class="ic">⇄</span>Transfer</div>
+        <div class="qa" onclick="go('airtime')"><span class="ic">📞</span>Airtime</div>
+        <div class="qa" onclick="goData()"><span class="ic">📱</span>Data</div>
+        <div class="qa" onclick="go('bills')"><span class="ic">🧾</span>Bills</div>
+        <div class="qa" onclick="go('gift')"><span class="ic">🎁</span>Gift Cards</div>
+        <div class="qa" onclick="go('flights')"><span class="ic">✈️</span>Flights</div>
+        <div class="qa" onclick="go('card')"><span class="ic">💳</span>My Card</div>
+        <div class="qa" onclick="go('history')"><span class="ic">▦</span>More</div>
+      </div>
+      <div class="sect"><h3>Rewards</h3></div>
+      <div class="rewards">
+        <div class="reward"><div class="ric">🪙</div><div class="rlab">Cashback</div><div class="ramt">₦0.00</div></div>
+        <div class="reward"><div class="ric">📣</div><div class="rlab">Referrals</div><div class="ramt">₦0.00</div></div>
+      </div>
+      <div class="sect"><h3>Recent transactions</h3><a href="#" onclick="go('history');return false" style="font-size:13.5px">View All</a></div>
+      <div class="card" style="margin-top:12px"><div id="recent"><p class="sub">No transactions yet.</p></div></div>
     </div>
 
     <!-- SEND -->
@@ -273,6 +308,8 @@ function showApp() { $('auth').style.display = 'none'; $('app').style.display = 
 function render() {
   if (!me) return;
   $('hiName').textContent = 'Hello, ' + me.name.split(' ')[0];
+  $('acctName').textContent = me.name;
+  $('avatarInit').textContent = me.name.trim().charAt(0).toUpperCase() || 'T';
   $('bal').textContent = balHidden ? '₦ ••••••' : fmt(me.balance);
   $('eyeBtn').textContent = balHidden ? '🙈' : '👁️';
   $('acct').textContent = me.accountNumber; $('acct2').textContent = me.accountNumber;
@@ -286,6 +323,7 @@ function go(s) {
   if (s === 'history' || s === 'home') loadHistory();
   window.scrollTo(0, 0);
 }
+function goData() { go('airtime'); $('tType').value = 'Data'; }
 let balHidden = localStorage.getItem('tp_hidebal') === '1';
 function toggleBal() { balHidden = !balHidden; localStorage.setItem('tp_hidebal', balHidden ? '1' : '0'); render(); }
 function pickGAmt(v, el) { $('gAmt').value = v; document.querySelectorAll('#gAmtRow button').forEach(b => b.classList.remove('sel')); el.classList.add('sel'); }
